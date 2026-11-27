@@ -1,0 +1,24 @@
+# Práctica 5.1 · Control por gestos
+## Ejecutar en Windows
+Abre **Iniciar.cmd** o ejecuta `python iniciar.py` desde esta carpeta. Requiere Python 3. El lanzador abre el navegador en un puerto disponible de localhost y sirve JavaScript y WASM con sus tipos correctos. Mantén la ventana del servidor abierta. También puedes servir index.html desde VS Code con Live Server. La cámara requiere permiso y un contexto seguro. Las dependencias se sirven desde vendor.
+## Primera prueba
+1. Elige **Una mano · conducir** e inicia la cámara. Entra completa en el encuadre con cualquiera de tus manos y comprueba el esqueleto y la etiqueta. Si está invertida, marca **Invertir etiquetas de lateralidad**.
+2. Muestra la palma abierta vertical y pulsa **Calibrar centro**. Activa la simulación y mantén esa postura al menos 250 ms. Inclina hacia un lado y vuelve al centro. Comprueba la secuencia de giro y parada en el registro.
+3. Cambia a **Una mano · mecanismos**. Muestra un puño, activa la simulación, espera 250 ms y forma una V. Debe aparecer **Bajar brazo** una sola vez. Vuelve al puño antes de repetir.
+4. Selecciona **Por lado** para demostrar los 21 puntos de cada mano a la vez. Calibra con la izquierda abierta y la derecha cerrada. La izquierda conduce y la derecha opera mecanismos. Dos órdenes simultáneas producen conflicto. Ambos puños detienen inmediatamente en todos los modos.
+5. Retira la mano activa o pulsa DETENER. Tras la parada de seguridad hay que activar la simulación de nuevo. La zona neutra permite detener un movimiento y continuar en la misma sesión.
+## Arquitectura
+`camera.js` gestiona el MediaStream. `hand-tracker.js` carga MediaPipe Tasks Vision 0.10.21 y el modelo Hand Landmarker float16 v1, con dos manos y hasta 24 inferencias por segundo. `ui.js` refleja los puntos en el Canvas, dibuja las conexiones y actualiza el registro. Bootstrap Grid 5.3.3 y CSS propio resuelven la presentación.
+`gesture-engine.js` calcula en 3D los ángulos de cuatro dedos y la distancia 4–8 normalizada por la palma 0–9. Las componentes lateral y de profundidad del vector 0–9 se comparan con la postura calibrada. Los umbrales iniciales en config.js son 0.30 al entrar, 0.19 al salir y 0.34 para la pinza. Falta afinarlos con una cámara real. `command-controller.js` filtra las transiciones y entrega las órdenes a una función independiente del DOM. `app.js` conecta los módulos. La guía en pantalla se genera desde la tabla de config.js.
+## Contratos y alcance de esta versión
+La fase implementada es detección y simulación local. **Comprobar conexión** usa lecturas públicas de la configuración clásica registrada en el proyecto anterior. Consulta OpenAPI y el catálogo de la unidad 1. Si se confirma la ruta clásica, abre el observador WSS y muestra eventos movimiento del mismo vehículo. Un evento recibido no indica ejecución física. RDS queda sin verificar.
+- HTTPS de referencia: https://vehiculo-iot-erik.duckdns.org · Swagger /docs.
+- Consulta del catálogo clásico: GET /vehiculos/1/comandos. Cada registro distingue codigo de id_comando.
+- Contrato clásico encontrado en el código local: POST /vehiculos/1/movimientos con un JSON que contiene id_comando. Devuelve HTTP 201. El canal /ws/vehiculos/1 emite evento, id_vehiculo, codigo y timestamp. El modo administración registra otras rutas y puede requerir una ESP en línea. La interfaz de esta etapa no escribe en AWS.
+- La consulta desde el entorno de desarrollo agotó el tiempo de espera. Siguen pendientes la verificación del despliegue real, autenticación, origen permitido y prueba externa en Postman.
+## Verificar y continuar
+Ejecuta `node --test` desde esta carpeta. Incluye pruebas sintéticas de geometría, orientación, umbrales, arbitraje y parada. Para tu evidencia, registra también en equipo físico iluminación, mano utilizada, gesto esperado, resultado observado y si pasó. Prueba las dos manos, la pérdida de la mano activa, el cierre de cámara y la vista móvil.
+Para la siguiente fase, confirma primero en Swagger que la ruta clásica está publicada y que hay un vehículo de prueba desconectado. Implementa el adaptador de escritura con los ID devueltos por el catálogo, desarme ante errores y STOP prioritario. Contrasta la aceptación HTTP con el evento externo. Las evidencias en cámara, la verificación AWS y la publicación GitHub/Vercel siguen pendientes.
+Para integrar en CONTROL posteriormente, reutiliza el motor y el controlador, selecciona una sola fuente (joystick o cámara) y detén la fuente anterior antes de cambiar. El video permanece en el navegador.
+## Créditos y dependencias
+Detección y puntos anatómicos: [Google MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js). Distribución JavaScript/WASM @mediapipe/tasks-vision 0.10.21. Modelo oficial de Google MediaPipe Hand Landmarker, float16, revisión 1. Bootstrap Grid 5.3.3 (MIT).

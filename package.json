@@ -1,0 +1,1 @@
+{"name":"practica-5-1-cv-iot","private":true,"type":"module","scripts":{"test":"node --test","start":"python iniciar.py"}}
