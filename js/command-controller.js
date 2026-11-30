@@ -6,16 +6,16 @@ export function controller(emit,cfg=settings) {
     if(running) emit(9,reason);
     running=false; active=0; neutral=false; candidate=undefined;
   }
-  function iniciar() {
+  function iniciar({neutralConfirmado=false}={}) {
     if(running) detener('Cambio de sesión');
-    running=true; neutral=false; active=0; candidate=undefined;
+    running=true; neutral=neutralConfirmado; active=0; candidate=undefined;
   }
   function actualizar(code,time) {
     if(!running) return;
     if(code===9) return detener('Ambos puños');
     if(code!==candidate){candidate=code; since=time;}
-    if(code===null) {
-      if(time-since>=cfg.lossMs) detener('Seguimiento perdido o gesto ambiguo');
+    if(code===null || code==='conflicto') {
+      if(time-since>=cfg.lossMs) detener(code==='conflicto'?'Conflicto entre manos':'Seguimiento perdido o gesto ambiguo');
       return;
     }
     if(code===0) {

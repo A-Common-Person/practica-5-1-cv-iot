@@ -1,0 +1,28 @@
+Práctica 5.1 | Prueba en AWS | 27 de noviembre de 2026
+Servicio: https://vehiculo-iot-erik.duckdns.org
+Unidad 1. Pruebas de lectura desde un cliente externo.
+
+GET /health
+HTTP 200. Respuesta: {"api":"ok","database":"ok"}.
+
+GET /openapi.json
+HTTP 200. La API publicada incluye administración y autenticación Bearer.
+El esquema no incluye POST /vehiculos/{id_vehiculo}/movimientos.
+Las operaciones POST de control/prueba y control/orden documentan sesión
+obligatoria y posible HTTP 409 si la unidad está desconectada u ocupada.
+
+GET /vehiculos/1/comandos sin sesión
+HTTP 401. Respuesta: {"detail":"Se requiere una sesión vigente"}.
+
+WSS /ws/vehiculos/1
+Un cliente WebSocket externo abrió el canal público. Campos observados:
+{"evento":"estado_actual","id_vehiculo":1,"codigo":9,"timestamp":"2026-11-27T18:11:15.405467+00:00"}
+El código 9 corresponde a DETENER en CONTROL. El evento fue la lectura inicial.
+
+GET /health con Origin: http://127.0.0.1:5173
+HTTP 200 sin cabecera Access-Control-Allow-Origin para ese origen.
+Un navegador desde ese origen no puede leer la respuesta mediante Fetch.
+
+Pendiente: validar un gesto con escritura REST y evento movimiento asociado.
+No se emitieron órdenes. Para completar la prueba se necesita un contrato
+de laboratorio que registre movimientos con el hardware desconectado.

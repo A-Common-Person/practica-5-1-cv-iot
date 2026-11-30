@@ -3,18 +3,42 @@ import assert from 'node:assert/strict';
 import {classify,geometry,interpret} from '../js/gesture-engine.js';
 import {controller} from '../js/command-controller.js';
 const center={x:0,z:0};
+test('Pinza relajada y margen de salida para retroceso y sonido',()=>{
+  const g={fingers:[125,146,145,134],pinch:.37};
+  for(const [role,code] of [['fingers',2],['tools',13],['pairedFingers',2]]){
+    assert.equal(classify(g,role,null),code);
+    assert.equal(classify({...g,pinch:.44},role,null,code),code);
+    assert.equal(classify({...g,pinch:.44},role,null),null);
+    assert.equal(classify({...g,fingers:[125,146,80,134]},role,null),null);
+  }
+});
+test('Conducción con dedos sin calibración',()=>{
+  const hand={indexUp:0,indexRight:0,pinch:.8,fingers:[170,170,75,75]};
+  const detect=overrides=>classify({...hand,...overrides},'fingers',null);
+  assert.equal(detect({}),1);
+  assert.equal(detect({pinch:.1,fingers:[75,170,170,170]}),2);
+  assert.equal(detect({fingers:[75,75,75,75]}),0);
+  for(const [right,up,code] of [[1,0,3],[-1,0,4],[.7,.7,11],[-.7,.7,10],[0,1,null]]){
+    assert.equal(detect({indexRight:right,indexUp:up,fingers:[170,75,75,75]}),code);
+  }
+});
 const palm={x:0,z:0,fingers:[170,170,170,170],thumb:.9,pinch:.8};
 for(const [x,z,code] of [[0,0,0],[0,.5,1],[0,-.5,2],[.5,0,3],[-.5,0,4],[-.5,.5,10],[.5,.5,11],[.5,-.5,null]]){
   test('Inclinación '+[x,z],()=>assert.equal(classify({...palm,x,z},'drive',center),code));
 }
-for(const [shape,pinch,code] of [['1000',.8,5],['1100',.8,6],['1110',.8,12],['0111',.1,13],['1111',.8,15],['0000',.8,0]]){
-  test('Mecanismo '+code,()=>assert.equal(classify({...palm,fingers:[...shape].map(s=>s==='1'?170:70),pinch},'tools'),code));
+for(const [shape,pinch,code,indexUp] of [['1000',.8,5,.9],['1000',.8,6,-.9],['1000',.8,null,.1],['1100',.8,12],['0111',.1,13],['1111',.8,15],['0000',.8,0]]){
+  test('Mecanismo '+code,()=>assert.equal(classify({...palm,fingers:[...shape].map(s=>s==='1'?170:70),pinch,indexUp},'tools'),code));
 }
+test('Luz con dedos relajados y pulgar cerca de la palma',()=>{
+  assert.equal(classify({...palm,fingers:[144,146,142,132],thumb:.3},'tools'),15);
+});
 test('21 puntos, orientación y escala',()=>{
   const p=Array.from({length:21},()=>({x:0,y:0,z:0}));
   for(const i of [5,9,13,17]) for(let j=0;j<4;j++)p[i+j]={x:(i-9)*.05,y:-(1+j*.2),z:0};
   p[4]={x:1,y:-1,z:0};
   assert.deepEqual(geometry(p).fingers,[180,180,180,180]);
+  assert.equal(geometry(p).indexUp,1);
+  assert.equal(geometry(p.map(a=>({...a,y:-a.y}))).indexUp,-1);
   const scaled=p.map(a=>({x:-a.x*2,y:a.y*2,z:a.z*2}));
   assert.equal(geometry(p).pinch,geometry(scaled).pinch);
   assert.equal(geometry(p.slice(1)),null);

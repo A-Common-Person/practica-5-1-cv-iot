@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/diagnostico-aws",
+      "destination": "https://vehiculo-iot-erik.duckdns.org/health"
+    }
+  ]
+}

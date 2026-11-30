@@ -1,4 +1,4 @@
-import {gestures} from './config.js';
+import {gestures,signs,fingerGuide} from './config.js';
 export const el=id=>document.getElementById(id);
 export function log(msg){
   const list=el('log');
@@ -6,13 +6,14 @@ export function log(msg){
   const item=document.createElement('li'); item.textContent=new Date().toLocaleTimeString()+' · '+msg;
   list.prepend(item); if(list.children.length>40) list.lastChild.remove();
 }
-export function guide(mode){
+export function guide(mode,easyPair=false){
   const root=el('guide');root.replaceChildren();
   for(const [i,[code,name,hint]] of gestures.entries()){
-    if(code!==9 && ((mode==='drive' && i>=6)||(mode==='tools' && i<6))) continue;
+    if(code!==9 && ((['drive','fingers'].includes(mode) && i>=6)||(mode==='tools' && i<6))) continue;
+    const [icon,instruction]=mode==='fingers'||(easyPair && i<6)?fingerGuide[code]:[signs[code],hint];
     const row=document.createElement('div'); row.className='rowitem';
-    const title=document.createElement('b'); title.textContent=name;
-    const note=document.createElement('span');note.textContent=hint;row.append(title,note);root.append(row);
+    const title=document.createElement('b'); title.textContent=icon+' '+name;
+    const note=document.createElement('span');note.textContent=(mode==='auto' && code!==9?(i<6?'Izquierda · ':'Derecha · '):'')+instruction;row.append(title,note);root.append(row);
   }
 }
 const paths=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]];
