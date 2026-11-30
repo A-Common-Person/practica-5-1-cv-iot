@@ -1,5 +1,5 @@
 import {names,signs,fingerGuide} from './config.js';
-import {geometry,interpret,openPalm} from './gesture-engine.js';
+import {geometry,interpret,drivePalm,captureCenter} from './gesture-engine.js';
 import {controller} from './command-controller.js';
 import {openCamera,closeCamera} from './camera.js';
 import {createTracker,track} from './hand-tracker.js';
@@ -11,6 +11,7 @@ const video=el('video'),canvas=el('canvas'), mode=el('mode');
 const easyPair=()=>mode.value==='auto' && !el('tilt').checked;
 const leftRole=()=>easyPair()?'pairedFingers':'pairedDrive';
 let model,cancelLoop,center,lastHands=[],owner,lastFrame=0,socket,starting=false,generation=0;
+let sampleCenter=null;
 const control=controller((code,reason)=>{
   el('order').textContent=names.get(code)+' · '+code;
   log(names.get(code)+' · '+reason);
@@ -25,7 +26,7 @@ const pruebas=panelPruebas(caso=>{
   status();return true;
 },()=>control.iniciado,()=>stop('Prueba cancelada'));
 function status(){el('state').textContent=control.iniciado?'Local activo':'Desarmado';}
-function stop(reason){control.detener(reason);owner=null;status();}
+function stop(reason){sampleCenter=null;control.detener(reason);owner=null;status();}
 function ready(){
   el('tilt-option').hidden=mode.value!=='auto';
   const needsCenter=mode.value==='drive' || (mode.value==='auto' && !easyPair());
@@ -45,12 +46,25 @@ function frame(result,now){
     return {points,side,g:geometry(metric)};
   });
   draw(canvas,lastHands);el('count').textContent=lastHands.length+(lastHands.length===1?' mano':' manos');
+  if(sampleCenter){
+    const hand=mode.value==='auto'?lastHands.find(h=>h.side==='Left'):lastHands.length===1?lastHands[0]:null;
+    center=sampleCenter(hand && {...hand,time:now});
+    if(center){
+      sampleCenter=null;ready();log('Centro calibrado');
+      el('help').textContent='Centro listo. Activa la simulación con la palma en reposo durante medio segundo.';
+    }
+  }
   pruebas.frame(lastHands,now,g=>{center={x:g.x,z:g.z};control.iniciar({neutralConfirmado:true});ready();},center,control.activo,leftRole());
   let code=interpret(lastHands,mode.value,center,control.activo,true,leftRole());
   if(pruebas.requiresPair && lastHands.length!==2)code=null;
   if(owner && !lastHands.some(h=>h.side===owner) && code!==9) code=null;
   const icon=mode.value==='fingers'||(easyPair() && code!==9 && fingerGuide[code])?fingerGuide[code]?.[0]:signs[code];
-  el('candidate').textContent=code==='conflicto'?'⚠️ Conflicto entre manos':code===0?'Neutral':code===null?(lastHands.length?'Gesto sin identificar':'Muestra tu mano'):(icon+' '+names.get(code));
+  let hint=lastHands.length?'Gesto sin identificar':'Muestra tu mano';
+  if(mode.value==='drive' && lastHands.length===1){
+    if(!center)hint=sampleCenter?'Calibrando · mantén la palma abierta y quieta':'Pulsa Calibrar centro';
+    else if(!drivePalm(lastHands[0].g))hint='Abre la palma para inclinarla';
+  }
+  el('candidate').textContent=code==='conflicto'?'⚠️ Conflicto entre manos':code===0?'Neutral':code===null?hint:(icon+' '+names.get(code));
   control.actualizar(code,now);
   if(control.activo && code===control.activo) owner=mode.value==='auto'?([1,2,3,4,10,11].includes(control.activo)?'Left':'Right'):lastHands[0]?.side;
   if(!control.activo) owner=null;
@@ -88,9 +102,8 @@ function instructions(){el('help').textContent=easyPair()?'Activa la simulación
 el('close').onclick=()=>close('Cámara cerrada');
 el('calibrate').onclick=()=>{
   stop('Calibración');
-  const hand=mode.value==='auto'?lastHands.find(h=>h.side==='Left'):lastHands.length===1?lastHands[0]:null;
-  if(!openPalm(hand?.g)){el('help').textContent='Para calibrar, muestra una palma abierta de conducción.';return;}
-  center={x:hand.g.x,z:hand.g.z};ready();el('help').textContent='Centro calibrado. Activa la simulación y mantén la postura neutral un instante.';log('Centro calibrado');
+  center=null;sampleCenter=captureCenter();ready();
+  el('help').textContent=mode.value==='auto'?'Mantén la palma izquierda abierta y quieta medio segundo.':'Muestra una sola palma abierta y mantenla quieta medio segundo.';
 };
 function change(){pruebas.cancel();stop('Cambio de configuración');center=null;guide(mode.value,easyPair());ready();if(cancelLoop)instructions();}
 mode.onchange=el('swap').onchange=el('tilt').onchange=change;

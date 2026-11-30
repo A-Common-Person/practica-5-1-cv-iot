@@ -1,7 +1,7 @@
 export const settings = {
   api: 'https://vehiculo-iot-erik.duckdns.org',
   vehicle: 1, stableMs: 250, lossMs: 200,
-  tilt: 0.30, release: 0.19, pinch: 0.40, pinchRelease: 0.46
+  tilt: 0.24, release: 0.15, pinch: 0.40, pinchRelease: 0.46
 };
 export const gestures = [
   [1,'Avanzar','Inclina los dedos hacia la cámara'],

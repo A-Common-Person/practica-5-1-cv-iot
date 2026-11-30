@@ -22,6 +22,22 @@ export function geometry(p) {
 export function openPalm(g){
   return Boolean(g && g.fingers.every((angle,i)=>angle>=(i===3?130:140)));
 }
+// Durante la inclinación un dedo puede quedar parcialmente oculto.
+export function drivePalm(g){
+  return Boolean(g && g.fingers.filter(a=>a>=135).length>=3 && g.fingers.every(a=>a>=100));
+}
+export function captureCenter(){
+  let first=null,last=null,x=0,z=0,n=0,side=null;
+  return hand=>{
+    if(!drivePalm(hand?.g) || hand.side!==side || (last!==null && hand.time-last>200) ||
+       (n && Math.hypot(hand.g.x-x/n,hand.g.z-z/n)>.12)){
+      first=null;x=0;z=0;n=0;
+    }
+    if(!drivePalm(hand?.g))return null;
+    side=hand.side;last=hand.time;first??=hand.time;x+=hand.g.x;z+=hand.g.z;n++;
+    return n>=4 && hand.time-first>=450?{x:x/n,z:z/n}:null;
+  };
+}
 export function classify(g,role,center,previous=0,cfg=settings) {
   if (!g) return null;
   const shape=g.fingers.map(a=>a>150?'1':a<120?'0':'?').join('');
@@ -57,7 +73,7 @@ export function classify(g,role,center,previous=0,cfg=settings) {
     const pointing=classify(g,'fingers',center,previous,cfg);
     if(pointing===3 || pointing===4)return pointing;
   }
-  if(!openPalm(g) || !center) return null;
+  if(!drivePalm(g) || !center) return null;
   const dx=g.x-center.x, dz=g.z-center.z;
   const right=dx>([3,11].includes(previous)?cfg.release:cfg.tilt);
   const left=-dx>([4,10].includes(previous)?cfg.release:cfg.tilt);

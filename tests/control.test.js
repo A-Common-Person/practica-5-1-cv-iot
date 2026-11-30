@@ -1,8 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classify,geometry,interpret} from '../js/gesture-engine.js';
+import {classify,geometry,interpret,captureCenter} from '../js/gesture-engine.js';
 import {controller} from '../js/command-controller.js';
 const center={x:0,z:0};
+test('Calibra tras el clic con palma relajada y reconoce inclinaciones pequeñas',()=>{
+  const sample=captureCenter();
+  const g={x:.12,z:-.2,fingers:[153,155,143,115]};
+  const hand={side:'Left',g};
+  assert.equal(sample(null),null);
+  for(const t of [0,100,200,300,400])assert.equal(sample({...hand,time:t}),null);
+  const zero=sample({...hand,time:500});
+  for(const [x,z,expected] of [[0,0,0],[.27,0,3],[-.27,0,4],[0,.27,1],[0,-.27,2],[-.27,.27,10],[.27,.27,11]]){
+    assert.equal(interpret([{...hand,g:{...g,x:zero.x+x,z:zero.z+z}}],'drive',zero,0),expected);
+  }
+});
+test('Perder la palma durante la calibración reinicia la captura',()=>{
+  const sample=captureCenter(),g={x:0,z:0,fingers:[160,160,160,160]};
+  for(const t of [0,100,200,300,400])sample({side:'Left',time:t,g});
+  sample(null);
+  assert.equal(sample({side:'Left',time:600,g}),null);
+});
 test('Pinza relajada y margen de salida para retroceso y sonido',()=>{
   const g={fingers:[125,146,145,134],pinch:.37};
   for(const [role,code] of [['fingers',2],['tools',13],['pairedFingers',2]]){
