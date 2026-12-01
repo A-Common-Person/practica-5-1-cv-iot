@@ -3,9 +3,13 @@ import {settings} from './config.js';
 export function observe(onStatus, onEvent) {
   const url = new URL('/ws/vehiculos/' + settings.vehicle, settings.api);
   url.protocol = 'wss:';
+  const routes = [url];
+  if (location.origin === 'https://practica-5-1-cv-iot-xi.vercel.app') {
+    routes.push(new URL('/api/telemetria', 'wss://' + location.host));
+  }
   const delays = [1000, 2000, 4000];
   const events = new Set(['estado_actual', 'movimiento', 'demo_movimiento']);
-  let socket, timeout, retry, attempt = 0;
+  let socket, timeout, retry, attempt = 0, route = 0;
 
   function disconnect() {
     clearTimeout(timeout);
@@ -15,11 +19,12 @@ export function observe(onStatus, onEvent) {
     previous?.close();
   }
 
-  function reconnect(reason) {
+  function reconnect(reason, changeRoute = false) {
     if (attempt === delays.length) {
       onStatus(reason + ' · Pulsa Comprobar conexión');
       return;
     }
+    if (changeRoute) route = (route + 1) % routes.length;
     const delay = delays[attempt++];
     onStatus(reason + ' · Reintento ' + attempt + '/' + delays.length);
     retry = setTimeout(connect, delay);
@@ -27,31 +32,32 @@ export function observe(onStatus, onEvent) {
 
   function connect() {
     if (socket) return;
-    onStatus('Conectando…');
+    onStatus(route ? 'Conectando vía Vercel…' : 'Conectando…');
     let current;
     try {
-      current = new WebSocket(url);
+      current = new WebSocket(routes[route]);
     } catch {
-      onStatus('No se pudo abrir WSS · Pulsa Comprobar conexión');
+      reconnect('No se pudo abrir WSS', true);
       return;
     }
     socket = current;
     timeout = setTimeout(() => {
       disconnect();
-      reconnect('Sin respuesta del servidor');
+      reconnect('Sin respuesta del servidor', true);
     }, 12000);
 
     current.onopen = () => {
       if (socket !== current) return;
-      clearTimeout(timeout);
-      onStatus('Conectado');
+      onStatus('Esperando evento…');
     };
     current.onmessage = ({data}) => {
       if (socket !== current) return;
       let message;
       try { message = JSON.parse(data); } catch { return; }
       if (message?.id_vehiculo === settings.vehicle && events.has(message.evento)) {
+        clearTimeout(timeout);
         attempt = 0;
+        onStatus(route ? 'Conectado vía Vercel' : 'Conectado');
         onEvent(message);
       }
     };
@@ -62,7 +68,7 @@ export function observe(onStatus, onEvent) {
       if ([1008, 4401, 4403].includes(code)) {
         onStatus('Acceso rechazado (' + code + ')');
       } else {
-        reconnect('Conexión cerrada (' + code + ')');
+        reconnect('Conexión cerrada (' + code + ')', [1006, 1011].includes(code));
       }
     };
   }
