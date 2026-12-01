@@ -11,7 +11,7 @@ const video=el('video'),canvas=el('canvas'), mode=el('mode');
 const easyPair=()=>mode.value==='auto' && !el('tilt').checked;
 const leftRole=()=>easyPair()?'pairedFingers':'pairedDrive';
 const frontDrive=()=>mode.value==='drive' && el('altura').checked;
-let model,cancelLoop,center,lastHands=[],owner,lastFrame=0,socket,starting=false,generation=0;
+let model,cancelLoop,center,lastHands=[],owner,lastFrame=0,starting=false,generation=0;
 let sampleCenter=null;
 const control=controller((code,reason)=>{
   el('order').textContent=names.get(code)+' · '+code;
@@ -113,16 +113,29 @@ mode.onchange=el('swap').onchange=el('tilt').onchange=el('altura').onchange=chan
 el('start').onclick=()=>{control.iniciar();owner=null;status();log('Simulación iniciada. Esperando posición neutral');};
 el('stop').onclick=()=>{stop('Botón DETENER');el('help').textContent='Desarmado. Pulsa Activar simulación para reanudar.';};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)close('Página oculta');});
-window.addEventListener('pagehide',()=>{close('Sesión cerrada');socket?.close();});
+const monitor = observe(
+  status => { el('ws').textContent = status; },
+  event => { el('event').textContent = [event.evento, event.codigo, event.timestamp].join(' · '); }
+);
+function updateConnection() {
+  if (navigator.onLine) monitor.start();
+  else {
+    monitor.disconnect();
+    el('ws').textContent = 'Sin red · Esperando conexión';
+  }
+}
+window.addEventListener('online', updateConnection);
+window.addEventListener('offline', updateConnection);
+window.addEventListener('pageshow', updateConnection);
+window.addEventListener('pagehide',()=>{close('Sesión cerrada');monitor.disconnect();});
+updateConnection();
 setInterval(()=>{if(control.iniciado && performance.now()-lastFrame>200)stop('Cámara sin fotogramas');},100);
 el('inspect').onclick=async()=>{
-  const button=el('inspect');button.disabled=true;socket?.close();socket=null;
-  el('api').textContent='Consultando…';el('ws').textContent='Sin conectar';
+  const button=el('inspect');button.disabled=true;
+  updateConnection();
+  el('api').textContent='Consultando…';
   try{
-    el('rds').textContent='Sin verificar'; el('event').textContent='—';
-    el('ws').textContent='Conectando…';
-    const session=observe(s=>{if(socket===session)el('ws').textContent=s;},e=>{if(socket===session)el('event').textContent=e.evento+' · '+e.codigo+' · '+e.timestamp;});
-    socket=session;
+    el('rds').textContent='Sin verificar';
     const health=await inspectHealth();
     el('api').textContent=health.api==='ok'?'Disponible':'Estado desconocido';
     el('rds').textContent=health.database==='ok'?'Disponible':(health.database??'Sin verificar');
