@@ -35,7 +35,7 @@ test('Conducción con dedos sin calibración',()=>{
   assert.equal(detect({}),1);
   assert.equal(detect({pinch:.1,fingers:[75,170,170,170]}),2);
   assert.equal(detect({fingers:[75,75,75,75]}),0);
-  for(const [right,up,code] of [[1,0,3],[-1,0,4],[.7,.7,11],[-.7,.7,10],[0,1,null]]){
+  for(const [right,up,code] of [[1,0,3],[-1,0,4],[.7,.7,11],[-.7,.7,10],[0,1,1],[.2,-.9,2],[.1,.2,null]]){
     assert.equal(detect({indexRight:right,indexUp:up,fingers:[170,75,75,75]}),code);
   }
 });

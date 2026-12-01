@@ -56,6 +56,10 @@ export function classify(g,role,center,previous=0,cfg=settings) {
     if(index>=140 && middle>=140 && ring<125 && little<125) return driving?1:12;
     if(index>=140 && middle<125 && ring<125 && little<125) {
       if(driving) {
+        const horizontal=Math.abs(g.indexRight);
+        if(Math.abs(g.indexUp)>=0.62 && horizontal<Math.abs(g.indexUp)*0.45){
+          return g.indexUp>0?1:2;
+        }
         if(Math.abs(g.indexRight)<0.42 || !Number.isFinite(g.indexRight)) return null;
         const right=g.indexRight>0;
         const slope=g.indexUp/Math.abs(g.indexRight);

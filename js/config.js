@@ -19,8 +19,8 @@ export const gestures = [
 ];
 export const names = new Map(gestures.map(([code,name])=>[code,name]));
 export const fingerGuide = {
-  1:['✌️','Levanta índice y medio en V.'],
-  2:['👌','Une pulgar e índice y estira los otros tres dedos.'],
+  1:['☝️ / ✌️','Apunta al techo con el índice o forma una V.'],
+  2:['👇 / 👌','Apunta al piso con el índice o une pulgar e índice.'],
   3:['👉','Apunta con el índice hacia tu derecha.'],
   4:['👈','Apunta con el índice hacia tu izquierda.'],
   10:['☝️↖️','Apunta con el índice hacia la esquina superior izquierda.'],
