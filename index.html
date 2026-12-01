@@ -16,6 +16,7 @@
 <div class="pad"><div class="actions"><button id="open">Iniciar cámara</button><button id="close" disabled>Cerrar cámara</button><button id="calibrate" disabled>Calibrar centro</button></div>
 <p id="lectura-manos" hidden></p><p id="help" role="status">Inicia la cámara para empezar.</p></div></section>
 <section class="card pad panel"><h2>Control local</h2><label for="mode">Modo de control</label><select id="mode"><option value="fingers">Conducir con los dedos</option><option value="drive">Conducir por inclinación</option><option value="tools">Una mano · mecanismos</option><option value="auto">Dos manos · izquierda conduce, derecha mecanismos</option></select>
+<label id="altura-option" class="check" hidden><input type="checkbox" id="altura" checked> Subir o bajar la mano para avanzar o retroceder</label>
 <label id="tilt-option" class="check" hidden><input type="checkbox" id="tilt"> Usar inclinación con la izquierda</label><label class="check"><input type="checkbox" id="swap"> Invertir etiquetas de lateralidad</label>
 <dl><dt>Estado</dt><dd id="state">Desarmado</dd><dt>Gesto candidato</dt><dd id="candidate">—</dd><dt>Última orden local</dt><dd id="order">—</dd></dl>
 <button id="start" disabled>Activar simulación</button><button id="stop">■ &nbsp; DETENER</button></section></div>

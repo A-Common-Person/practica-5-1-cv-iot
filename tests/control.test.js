@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classify,geometry,interpret,captureCenter} from '../js/gesture-engine.js';
+import {classify,geometry,interpret,captureCenter,frontDriveAxes} from '../js/gesture-engine.js';
 import {controller} from '../js/command-controller.js';
 const center={x:0,z:0};
+test('Conducción frontal desde la altura calibrada, sin depender de profundidad',()=>{
+  const palm={x:.1,z:.9,fingers:[150,160,145,125]};
+  const origin=frontDriveAxes(palm,.55);
+  for(const [height,tilt,code] of [[.55,0,0],[.40,0,1],[.70,0,2],[.55,-.3,4],[.55,.3,3],[.40,-.3,10],[.40,.3,11]]){
+    assert.equal(classify(frontDriveAxes({...palm,z:-.8,x:palm.x+tilt},height),'drive',origin),code);
+  }
+});
 test('Calibra tras el clic con palma relajada y reconoce inclinaciones pequeñas',()=>{
   const sample=captureCenter();
   const g={x:.12,z:-.2,fingers:[153,155,143,115]};

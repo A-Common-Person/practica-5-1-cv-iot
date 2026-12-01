@@ -1,5 +1,5 @@
 import {names,signs,fingerGuide} from './config.js';
-import {geometry,interpret,drivePalm,captureCenter} from './gesture-engine.js';
+import {geometry,interpret,drivePalm,captureCenter,frontDriveAxes} from './gesture-engine.js';
 import {controller} from './command-controller.js';
 import {openCamera,closeCamera} from './camera.js';
 import {createTracker,track} from './hand-tracker.js';
@@ -10,6 +10,7 @@ import {panelPruebas} from './panel-pruebas.js';
 const video=el('video'),canvas=el('canvas'), mode=el('mode');
 const easyPair=()=>mode.value==='auto' && !el('tilt').checked;
 const leftRole=()=>easyPair()?'pairedFingers':'pairedDrive';
+const frontDrive=()=>mode.value==='drive' && el('altura').checked;
 let model,cancelLoop,center,lastHands=[],owner,lastFrame=0,socket,starting=false,generation=0;
 let sampleCenter=null;
 const control=controller((code,reason)=>{
@@ -29,6 +30,7 @@ function status(){el('state').textContent=control.iniciado?'Local activo':'Desar
 function stop(reason){sampleCenter=null;control.detener(reason);owner=null;status();}
 function ready(){
   el('tilt-option').hidden=mode.value!=='auto';
+  el('altura-option').hidden=mode.value!=='drive';
   const needsCenter=mode.value==='drive' || (mode.value==='auto' && !easyPair());
   el('calibrate').disabled=!cancelLoop || !needsCenter;
   el('start').disabled=!cancelLoop || (needsCenter && !center);
@@ -43,7 +45,8 @@ function frame(result,now){
     let side=result.handedness[i]?.[0]?.categoryName;
     if(!el('swap').checked) side=side==='Left'?'Right':'Left';
     const metric=result.worldLandmarks?.[i]??points.map(p=>({...p,y:p.y*canvas.height/canvas.width}));
-    return {points,side,g:geometry(metric)};
+    const g=geometry(metric);
+    return {points,side,g:frontDrive()?frontDriveAxes(g,points[0].y):g};
   });
   draw(canvas,lastHands);el('count').textContent=lastHands.length+(lastHands.length===1?' mano':' manos');
   if(sampleCenter){
@@ -105,8 +108,8 @@ el('calibrate').onclick=()=>{
   center=null;sampleCenter=captureCenter();ready();
   el('help').textContent=mode.value==='auto'?'Mantén la palma izquierda abierta y quieta medio segundo.':'Muestra una sola palma abierta y mantenla quieta medio segundo.';
 };
-function change(){pruebas.cancel();stop('Cambio de configuración');center=null;guide(mode.value,easyPair());ready();if(cancelLoop)instructions();}
-mode.onchange=el('swap').onchange=el('tilt').onchange=change;
+function change(){pruebas.cancel();stop('Cambio de configuración');center=null;guide(mode.value,easyPair(),frontDrive());ready();if(cancelLoop)instructions();}
+mode.onchange=el('swap').onchange=el('tilt').onchange=el('altura').onchange=change;
 el('start').onclick=()=>{control.iniciar();owner=null;status();log('Simulación iniciada. Esperando posición neutral');};
 el('stop').onclick=()=>{stop('Botón DETENER');el('help').textContent='Desarmado. Pulsa Activar simulación para reanudar.';};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)close('Página oculta');});

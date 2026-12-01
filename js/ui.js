@@ -6,11 +6,12 @@ export function log(msg){
   const item=document.createElement('li'); item.textContent=new Date().toLocaleTimeString()+' · '+msg;
   list.prepend(item); if(list.children.length>40) list.lastChild.remove();
 }
-export function guide(mode,easyPair=false){
+const alturaHints={1:'Sube la mano abierta dentro del encuadre',2:'Baja la mano abierta dentro del encuadre',10:'Sube la mano e inclínala a tu izquierda',11:'Sube la mano e inclínala a tu derecha'};
+export function guide(mode,easyPair=false,altura=false){
   const root=el('guide');root.replaceChildren();
   for(const [i,[code,name,hint]] of gestures.entries()){
     if(code!==9 && ((['drive','fingers'].includes(mode) && i>=6)||(mode==='tools' && i<6))) continue;
-    const [icon,instruction]=mode==='fingers'||(easyPair && i<6)?fingerGuide[code]:[signs[code],hint];
+    const [icon,instruction]=mode==='fingers'||(easyPair && i<6)?fingerGuide[code]:[signs[code],(altura && alturaHints[code])||hint];
     const row=document.createElement('div'); row.className='rowitem';
     const title=document.createElement('b'); title.textContent=icon+' '+name;
     const note=document.createElement('span');note.textContent=(mode==='auto' && code!==9?(i<6?'Izquierda · ':'Derecha · '):'')+instruction;row.append(title,note);root.append(row);

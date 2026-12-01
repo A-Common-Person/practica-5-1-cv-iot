@@ -22,6 +22,11 @@ export function geometry(p) {
 export function openPalm(g){
   return Boolean(g && g.fingers.every((angle,i)=>angle>=(i===3?130:140)));
 }
+// El eje vertical de la imagen crece hacia abajo. Mantiene la misma escala
+// de decisión del mando: 0.24 equivale al 12 % de la altura del video.
+export function frontDriveAxes(g,wristY){
+  return g && {...g,z:(0.5-wristY)*2};
+}
 // Durante la inclinación un dedo puede quedar parcialmente oculto.
 export function drivePalm(g){
   return Boolean(g && g.fingers.filter(a=>a>=135).length>=3 && g.fingers.every(a=>a>=100));
