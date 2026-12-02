@@ -14,8 +14,25 @@ const leftRole=()=>easyPair()?'pairedFingers':'pairedDrive';
 const frontDrive=()=>mode.value==='drive' && el('altura').checked;
 let model,cancelLoop,center,lastHands=[],owner,lastFrame=0,starting=false,generation=0;
 let sampleCenter=null;
+let neutralSince = null;
 const publishButton = el('publish');
 let accessToken = '';
+let testId, testTimeout;
+function finishTest(message) {
+  clearTimeout(testTimeout);
+  testId = null;
+  el('test-result').textContent = message;
+  el('test-motion').disabled = !publisher.enabled;
+}
+el('test-motion').onclick = () => {
+  if (!publisher.enabled || testId) return;
+  testId = publisher.emit(5);
+  if (!testId) return;
+  log('Prueba manual de telemetría · Subir brazo · ' + testId);
+  el('test-motion').disabled = true;
+  el('test-result').textContent = 'Esperando el evento WSS de esta prueba…';
+  testTimeout = setTimeout(() => finishTest('Sin confirmación WSS en 12 s. Revisa Envío HTTP y el registro.'), 12000);
+};
 const publisher = gesturePublisher(message => {
   el('http').textContent = message;
   log(message);
@@ -27,6 +44,8 @@ const publisher = gesturePublisher(message => {
 });
 function disablePublishing() {
   publisher.disable();
+  if (testId) finishTest('Prueba interrumpida. Consulta el registro.');
+  el('test-motion').disabled = true;
   publishButton.textContent = 'Habilitar publicación de gestos';
   el('http').textContent = 'Solo simulación local';
 }
@@ -38,6 +57,7 @@ publishButton.onclick = () => {
   }
   if (!accessToken) return;
   publisher.enable(accessToken);
+  el('test-motion').disabled = false;
   publishButton.textContent = 'Deshabilitar publicación';
   el('http').textContent = 'Esperando gesto';
 };
@@ -105,8 +125,12 @@ const pruebas=panelPruebas(caso=>{
   else control.iniciar();
   status();return true;
 },()=>control.iniciado,()=>stop('Prueba cancelada'));
-function status(){el('state').textContent=control.iniciado?'Local activo':'Desarmado';}
-function stop(reason){sampleCenter=null;control.detener(reason);owner=null;status();}
+function status(){
+  el('state').textContent = control.iniciado
+    ? (control.neutralConfirmado ? 'Listo para la seña' : 'Esperando posición de reposo')
+    : 'Desarmado';
+}
+function stop(reason){neutralSince=null;sampleCenter=null;control.detener(reason);owner=null;status();}
 function ready(){
   el('tilt-option').hidden=mode.value!=='auto';
   el('altura-option').hidden=mode.value!=='drive';
@@ -140,6 +164,7 @@ function frame(result,now){
   let code=interpret(lastHands,mode.value,center,control.activo,true,leftRole());
   if(pruebas.requiresPair && lastHands.length!==2)code=null;
   if(owner && !lastHands.some(h=>h.side===owner) && code!==9) code=null;
+  neutralSince = code === 0 ? (neutralSince ?? performance.now()) : null;
   const icon=mode.value==='fingers'||(easyPair() && code!==9 && fingerGuide[code])?fingerGuide[code]?.[0]:signs[code];
   let hint=lastHands.length?'Gesto sin identificar':'Muestra tu mano';
   if(mode.value==='drive' && lastHands.length===1){
@@ -189,7 +214,12 @@ el('calibrate').onclick=()=>{
 };
 function change(){pruebas.cancel();stop('Cambio de configuración');center=null;guide(mode.value,easyPair(),frontDrive());ready();if(cancelLoop)instructions();}
 mode.onchange=el('swap').onchange=el('tilt').onchange=el('altura').onchange=change;
-el('start').onclick=()=>{control.iniciar();owner=null;status();log('Simulación iniciada. Esperando posición neutral');};
+el('start').onclick=()=>{
+  const now = performance.now();
+  const neutralConfirmado = neutralSince !== null && now - neutralSince >= settings.stableMs && now - lastFrame < settings.lossMs;
+  control.iniciar({neutralConfirmado});
+  owner=null;status();log(el('state').textContent);
+};
 el('stop').onclick=()=>{stop('Botón DETENER');el('help').textContent='Desarmado. Pulsa Activar simulación para reanudar.';};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)close('Página oculta');});
 function communicationFailure(reason) {
@@ -205,6 +235,9 @@ const monitor = observe(
   event => {
     const entry = [event.evento, event.comando, event.codigo, event.timestamp, event.id_evento].filter(value => value != null).join(' · ');
     el('event').textContent = entry;
+    if (testId && event.evento === 'gesto_simulado' && event.codigo === 5 && event.id_evento === testId) {
+      finishTest('Confirmado por WSS · Subir brazo · 5 · ' + testId);
+    }
     if (event.evento === 'gesto_simulado' && event.codigo !== 9) {
       el('ws-motion').textContent = event.comando + ' · ' + event.codigo + ' · ' + new Date(event.timestamp).toLocaleTimeString();
     }

@@ -25,7 +25,10 @@ export function gesturePublisher(report, fail) {
         body: JSON.stringify({codigo, id_evento: id}),
         signal: AbortSignal.any([current.abort.signal, AbortSignal.timeout(7000)])
       });
-      if (res.status !== 201) throw Error('HTTP ' + res.status + ' · ' + codigo);
+      if (res.status !== 201) {
+        const error = await res.json().catch(() => ({}));
+        throw Error('HTTP ' + res.status + ' · ' + codigo + (typeof error.detail === 'string' ? ' · ' + error.detail : ''));
+      }
       const event = await res.json();
       if (event.id_evento !== id || event.codigo !== codigo) throw Error('Respuesta inesperada de la API');
       if (session === current) report('HTTP 201 · ' + codigo + ' · ' + id);
@@ -34,6 +37,7 @@ export function gesturePublisher(report, fail) {
       disable();
       fail(error.message);
     }).finally(() => { current.pending--; });
+    return id;
   }
   return {
     enable(token) { disable(); session = {token, abort: new AbortController(), queue: Promise.resolve(), pending: 0}; },

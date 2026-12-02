@@ -27,5 +27,5 @@ export function controller(emit,cfg=settings) {
     if(active) emit(9,'Cambio de orden');
     active=code; emit(code,'Gesto estable');
   }
-  return {iniciar,detener,actualizar,get activo(){return active;},get iniciado(){return running;}};
+  return {iniciar,detener,actualizar,get activo(){return active;},get iniciado(){return running;},get neutralConfirmado(){return neutral;}};
 }
