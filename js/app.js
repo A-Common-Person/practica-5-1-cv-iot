@@ -15,6 +15,16 @@ const frontDrive=()=>mode.value==='drive' && el('altura').checked;
 let model,cancelLoop,center,lastHands=[],owner,lastFrame=0,starting=false,generation=0;
 let sampleCenter=null;
 let neutralSince = null;
+let awaitingCameraStart = false;
+function prepareCameraStart() {
+  awaitingCameraStart = publisher.enabled && Boolean(cancelLoop) && !control.iniciado && !el('caso').disabled;
+  if (awaitingCameraStart) {
+    neutralSince = null;
+    el('help').textContent = el('start').disabled ? 'Calibra el centro para publicar con la cámara.' :
+      'Mantén la posición neutral medio segundo. Al ver «Listo para la seña», haz el gesto.';
+    status();
+  }
+}
 const publishButton = el('publish');
 let accessToken = '';
 let testId, testTimeout;
@@ -43,6 +53,7 @@ const publisher = gesturePublisher(message => {
   log(reason);
 });
 function disablePublishing() {
+  awaitingCameraStart = false;
   publisher.disable();
   if (testId) finishTest('Prueba interrumpida. Consulta el registro.');
   el('test-motion').disabled = true;
@@ -60,6 +71,7 @@ publishButton.onclick = () => {
   el('test-motion').disabled = false;
   publishButton.textContent = 'Deshabilitar publicación';
   el('http').textContent = 'Esperando gesto';
+  prepareCameraStart();
 };
 function resetAccount(message) {
   disablePublishing();
@@ -128,9 +140,9 @@ const pruebas=panelPruebas(caso=>{
 function status(){
   el('state').textContent = control.iniciado
     ? (control.neutralConfirmado ? 'Listo para la seña' : 'Esperando posición de reposo')
-    : 'Desarmado';
+    : awaitingCameraStart ? 'Esperando posición neutral' : 'Desarmado';
 }
-function stop(reason){neutralSince=null;sampleCenter=null;control.detener(reason);owner=null;status();}
+function stop(reason){awaitingCameraStart=false;neutralSince=null;sampleCenter=null;control.detener(reason);owner=null;status();}
 function ready(){
   el('tilt-option').hidden=mode.value!=='auto';
   el('altura-option').hidden=mode.value!=='drive';
@@ -158,6 +170,7 @@ function frame(result,now){
     if(center){
       sampleCenter=null;ready();log('Centro calibrado');
       el('help').textContent='Centro listo. Activa la simulación con la palma en reposo durante medio segundo.';
+      prepareCameraStart();
     }
   }
   pruebas.frame(lastHands,now,g=>{center={x:g.x,z:g.z};control.iniciar({neutralConfirmado:true});ready();},center,control.activo,leftRole());
@@ -165,6 +178,13 @@ function frame(result,now){
   if(pruebas.requiresPair && lastHands.length!==2)code=null;
   if(owner && !lastHands.some(h=>h.side===owner) && code!==9) code=null;
   neutralSince = code === 0 ? (neutralSince ?? performance.now()) : null;
+  if (awaitingCameraStart && !el('start').disabled && neutralSince !== null &&
+      performance.now() - neutralSince >= settings.stableMs) {
+    awaitingCameraStart = false;
+    control.iniciar({neutralConfirmado:true});
+    log('Cámara lista para publicar gestos');
+    el('help').textContent = 'Haz la seña y mantenla medio segundo para publicarla.';
+  }
   const icon=mode.value==='fingers'||(easyPair() && code!==9 && fingerGuide[code])?fingerGuide[code]?.[0]:signs[code];
   let hint=lastHands.length?'Gesto sin identificar':'Muestra tu mano';
   if(mode.value==='drive' && lastHands.length===1){
@@ -201,7 +221,7 @@ el('open').onclick=async()=>{
     model=detector;
     stream.getVideoTracks()[0].onended=()=>close('Cámara desconectada');
     el('placeholder').hidden=true;el('calibrate').disabled=false;lastFrame=performance.now();
-    cancelLoop=track(video,model,frame,fail);ready();instructions();
+    cancelLoop=track(video,model,frame,fail);ready();instructions();prepareCameraStart();
   }catch(e){if(ticket===generation)fail(e);}
   finally{starting=false;el('open').disabled=Boolean(cancelLoop);}
 };
@@ -213,8 +233,9 @@ el('calibrate').onclick=()=>{
   el('help').textContent=mode.value==='auto'?'Mantén la palma izquierda abierta y quieta medio segundo.':'Muestra una sola palma abierta y mantenla quieta medio segundo.';
 };
 function change(){pruebas.cancel();stop('Cambio de configuración');center=null;guide(mode.value,easyPair(),frontDrive());ready();if(cancelLoop)instructions();}
-mode.onchange=el('swap').onchange=el('tilt').onchange=el('altura').onchange=change;
+mode.onchange=el('swap').onchange=el('tilt').onchange=el('altura').onchange=()=>{change();prepareCameraStart();};
 el('start').onclick=()=>{
+  awaitingCameraStart=false;
   const now = performance.now();
   const neutralConfirmado = neutralSince !== null && now - neutralSince >= settings.stableMs && now - lastFrame < settings.lossMs;
   control.iniciar({neutralConfirmado});
