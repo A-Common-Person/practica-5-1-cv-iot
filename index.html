@@ -36,7 +36,10 @@
 <p role="status" id="account-status"></p>
 <button id="logout" type="button" hidden>Cerrar sesión</button>
 <button id="publish" type="button" hidden>Habilitar publicación de gestos</button>
-<button id="test-motion" type="button" disabled>Probar WSS · Subir brazo (sin cámara)</button>
-<p id="test-result" role="status"></p>
-<dl><dt>Envío HTTP</dt><dd id="http">Solo simulación local</dd><dt>Último evento WSS</dt><dd id="event">—</dd></dl></section></div></main>
+<dl><dt>Envío HTTP</dt><dd id="http">Solo simulación local</dd><dt>Último evento WSS</dt><dd id="event">—</dd></dl></section></div>
+<details class="card pad" id="manual-panel">
+<summary>Pruebas manuales WSS</summary>
+<fieldset id="manual-buttons" disabled><legend>Simular un movimiento de la unidad 1</legend></fieldset>
+<p id="test-result" role="status">Inicia sesión y habilita la publicación de gestos.</p>
+</details></main>
 <footer class="container">Práctica individual de IoT · Detección de manos con Google MediaPipe</footer><script type="module" src="js/app.js"></script></body></html>

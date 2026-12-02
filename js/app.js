@@ -27,36 +27,47 @@ function prepareCameraStart() {
 }
 const publishButton = el('publish');
 let accessToken = '';
-let testId, testTimeout;
+let testId, testCode, testTimeout;
+const manualButtons = el('manual-buttons');
 function finishTest(message) {
   clearTimeout(testTimeout);
   testId = null;
   el('test-result').textContent = message;
-  el('test-motion').disabled = !publisher.enabled;
+  manualButtons.disabled = !publisher.enabled;
 }
-el('test-motion').onclick = () => {
+function sendManualTest(code) {
   if (!publisher.enabled || testId) return;
-  testId = publisher.emit(5);
+  testCode = code;
+  testId = publisher.emit(code);
   if (!testId) return;
-  log('Prueba manual de telemetría · Subir brazo · ' + testId);
-  el('test-motion').disabled = true;
-  el('test-result').textContent = 'Esperando el evento WSS de esta prueba…';
+  log('Prueba manual · ' + names.get(code) + ' · ' + testId);
+  manualButtons.disabled = true;
+  el('test-result').textContent = names.get(code) + ' · Esperando confirmación WSS…';
   testTimeout = setTimeout(() => finishTest('Sin confirmación WSS en 12 s. Revisa Envío HTTP y el registro.'), 12000);
-};
+}
+for (const [code, name] of names) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = signs[code] + ' ' + name;
+  button.onclick = () => sendManualTest(code);
+  manualButtons.append(button);
+}
 const publisher = gesturePublisher(message => {
   el('http').textContent = message;
   log(message);
 }, reason => {
+  const manualFailed = Boolean(testId);
   communicationFailure(reason);
   if (reason.startsWith('HTTP 401')) resetAccount('Sesión vencida. Vuelve a iniciar sesión.');
   el('http').textContent = reason;
+  if (manualFailed) el('test-result').textContent = reason;
   log(reason);
 });
 function disablePublishing() {
   awaitingCameraStart = false;
   publisher.disable();
   if (testId) finishTest('Prueba interrumpida. Consulta el registro.');
-  el('test-motion').disabled = true;
+  manualButtons.disabled = true;
   publishButton.textContent = 'Habilitar publicación de gestos';
   el('http').textContent = 'Solo simulación local';
 }
@@ -68,7 +79,8 @@ publishButton.onclick = () => {
   }
   if (!accessToken) return;
   publisher.enable(accessToken);
-  el('test-motion').disabled = false;
+  manualButtons.disabled = false;
+  el('test-result').textContent = 'Selecciona un movimiento.';
   publishButton.textContent = 'Deshabilitar publicación';
   el('http').textContent = 'Esperando gesto';
   prepareCameraStart();
@@ -256,8 +268,8 @@ const monitor = observe(
   event => {
     const entry = [event.evento, event.comando, event.codigo, event.timestamp, event.id_evento].filter(value => value != null).join(' · ');
     el('event').textContent = entry;
-    if (testId && event.evento === 'gesto_simulado' && event.codigo === 5 && event.id_evento === testId) {
-      finishTest('Confirmado por WSS · Subir brazo · 5 · ' + testId);
+    if (testId && event.evento === 'gesto_simulado' && event.codigo === testCode && event.id_evento === testId) {
+      finishTest('Confirmado por WSS · ' + names.get(testCode) + ' · ' + testCode + ' · ' + testId);
     }
     if (event.evento === 'gesto_simulado' && event.codigo !== 9) {
       el('ws-motion').textContent = event.comando + ' · ' + event.codigo + ' · ' + new Date(event.timestamp).toLocaleTimeString();

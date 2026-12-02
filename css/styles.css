@@ -78,3 +78,8 @@ footer { padding:22px 0; }.pruebas { margin-top:16px; }
   button,select { min-height:34px; padding:5px 10px; }
   #stop { min-height:44px; }
 }
+#manual-panel { margin-top: 1rem; }
+#manual-panel summary { cursor: pointer; font-weight: 700; }
+#manual-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; border: 0; padding: 0; margin: .75rem 0; }
+#manual-buttons legend { margin-bottom: .5rem; }
+#test-result { overflow-wrap: anywhere; }
