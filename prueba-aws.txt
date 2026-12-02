@@ -26,3 +26,11 @@ Un navegador desde ese origen no puede leer la respuesta mediante Fetch.
 Pendiente: validar un gesto con escritura REST y evento movimiento asociado.
 No se emitieron órdenes. Para completar la prueba se necesita un contrato
 de laboratorio que registre movimientos con el hardware desconectado.
+
+Comprobación posterior aportada por el alumno (ESP conectada, Swagger):
+GET control/prueba indicó dispositivo_en_linea=true y habilitó avanzar y detener.
+Tras la orden Avanzar, el cliente WSS independiente recibió movimiento, código 1,
+a las 2026-12-02T02:41:17.986612Z y movimiento, código 9 (DETENER), a las
+2026-12-02T02:41:17.987080Z. No se aportó la respuesta HTTP del POST.
+Esta comprobación cubre órdenes desde Swagger con ESP. La prueba desde una seña
+sin ESP sigue bloqueada en el despliegue con administración habilitada.

@@ -113,13 +113,26 @@ mode.onchange=el('swap').onchange=el('tilt').onchange=el('altura').onchange=chan
 el('start').onclick=()=>{control.iniciar();owner=null;status();log('Simulación iniciada. Esperando posición neutral');};
 el('stop').onclick=()=>{stop('Botón DETENER');el('help').textContent='Desarmado. Pulsa Activar simulación para reanudar.';};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)close('Página oculta');});
+function communicationFailure(reason) {
+  if (!control.iniciado && !el('caso').disabled) return;
+  stop(reason);
+  pruebas.cancel();
+  el('help').textContent = 'Desarmado por ' + reason + '. Pulsa Activar simulación para reanudar.';
+  log(el('help').textContent);
+}
 const monitor = observe(
   status => { el('ws').textContent = status; },
-  event => { el('event').textContent = [event.evento, event.codigo, event.timestamp].join(' · '); }
+  event => {
+    const entry = [event.evento, event.comando, event.codigo, event.timestamp].filter(value => value != null).join(' · ');
+    el('event').textContent = entry;
+    log('WSS · ' + entry);
+  },
+  communicationFailure
 );
 function updateConnection() {
   if (navigator.onLine) monitor.start();
   else {
+    communicationFailure('pérdida de red');
     monitor.disconnect();
     el('ws').textContent = 'Sin red · Esperando conexión';
   }
@@ -139,7 +152,7 @@ el('inspect').onclick=async()=>{
     const health=await inspectHealth();
     el('api').textContent=health.api==='ok'?'Disponible':'Estado desconocido';
     el('rds').textContent=health.database==='ok'?'Disponible':(health.database??'Sin verificar');
-  }catch(e){el('api').textContent=e.message;log('API · '+e.message);}
+  }catch(e){el('api').textContent=e.message;log('API · '+e.message);communicationFailure('error de consulta HTTP');}
   finally{button.disabled=false;}
 };
 guide(mode.value,easyPair());ready();

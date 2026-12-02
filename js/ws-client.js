@@ -1,6 +1,6 @@
 import {settings} from './config.js';
 
-export function observe(onStatus, onEvent) {
+export function observe(onStatus, onEvent, onFailure = () => {}) {
   const url = new URL('/ws/vehiculos/' + settings.vehicle, settings.api);
   url.protocol = 'wss:';
   const routes = [url];
@@ -20,6 +20,7 @@ export function observe(onStatus, onEvent) {
   }
 
   function reconnect(reason, changeRoute = false) {
+    onFailure(reason);
     if (attempt === delays.length) {
       onStatus(reason + ' · Pulsa Comprobar conexión');
       return;
@@ -66,6 +67,7 @@ export function observe(onStatus, onEvent) {
       clearTimeout(timeout);
       socket = null;
       if ([1008, 4401, 4403].includes(code)) {
+        onFailure('Acceso WSS rechazado');
         onStatus('Acceso rechazado (' + code + ')');
       } else {
         reconnect('Conexión cerrada (' + code + ')', [1006, 1011].includes(code));
