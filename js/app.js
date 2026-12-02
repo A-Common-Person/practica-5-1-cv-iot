@@ -6,6 +6,7 @@ import {createTracker,track} from './hand-tracker.js';
 import {el,draw,guide,log} from './ui.js';
 import {inspectHealth} from './api-client.js';
 import {observe} from './ws-client.js';
+import {gesturePublisher} from './gesture-publisher.js';
 import {panelPruebas} from './panel-pruebas.js';
 const video=el('video'),canvas=el('canvas'), mode=el('mode');
 const easyPair=()=>mode.value==='auto' && !el('tilt').checked;
@@ -13,11 +14,40 @@ const leftRole=()=>easyPair()?'pairedFingers':'pairedDrive';
 const frontDrive=()=>mode.value==='drive' && el('altura').checked;
 let model,cancelLoop,center,lastHands=[],owner,lastFrame=0,starting=false,generation=0;
 let sampleCenter=null;
+const publishButton = el('publish');
+const publisher = gesturePublisher(message => {
+  el('http').textContent = message;
+  log(message);
+}, reason => {
+  communicationFailure(reason);
+  el('http').textContent = reason;
+  log(reason);
+});
+function disablePublishing() {
+  publisher.disable();
+  publishButton.textContent = 'Habilitar publicación de gestos';
+  el('http').textContent = 'Solo simulación local';
+}
+publishButton.onclick = () => {
+  if (publisher.enabled) return disablePublishing();
+  if (!el('ws').textContent.startsWith('Conectado')) {
+    el('http').textContent = 'Espera a que conecte WSS';
+    return;
+  }
+  const input = el('session-token');
+  const token = input.value.trim().replace(/^Bearer\s+/i, '');
+  if (!token) { el('http').textContent = 'Introduce tu token de sesión'; input.focus(); return; }
+  publisher.enable(token);
+  input.value = '';
+  publishButton.textContent = 'Deshabilitar publicación';
+  el('http').textContent = 'Esperando gesto';
+};
 const control=controller((code,reason)=>{
   el('order').textContent=names.get(code)+' · '+code;
   log(names.get(code)+' · '+reason);
   const evidencia=reason==='Seguimiento perdido o gesto ambiguo' && !lastHands.length?'Mano fuera del encuadre':reason;
   pruebas.record(code,evidencia);
+  publisher.emit(code);
 });
 const pruebas=panelPruebas(caso=>{
   if(!cancelLoop) return false;
@@ -114,6 +144,7 @@ el('start').onclick=()=>{control.iniciar();owner=null;status();log('Simulación 
 el('stop').onclick=()=>{stop('Botón DETENER');el('help').textContent='Desarmado. Pulsa Activar simulación para reanudar.';};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)close('Página oculta');});
 function communicationFailure(reason) {
+  disablePublishing();
   if (!control.iniciado && !el('caso').disabled) return;
   stop(reason);
   pruebas.cancel();
@@ -123,7 +154,7 @@ function communicationFailure(reason) {
 const monitor = observe(
   status => { el('ws').textContent = status; },
   event => {
-    const entry = [event.evento, event.comando, event.codigo, event.timestamp].filter(value => value != null).join(' · ');
+    const entry = [event.evento, event.comando, event.codigo, event.timestamp, event.id_evento].filter(value => value != null).join(' · ');
     el('event').textContent = entry;
     log('WSS · ' + entry);
   },
@@ -140,7 +171,7 @@ function updateConnection() {
 window.addEventListener('online', updateConnection);
 window.addEventListener('offline', updateConnection);
 window.addEventListener('pageshow', updateConnection);
-window.addEventListener('pagehide',()=>{close('Sesión cerrada');monitor.disconnect();});
+window.addEventListener('pagehide',()=>{disablePublishing();close('Sesión cerrada');monitor.disconnect();});
 updateConnection();
 setInterval(()=>{if(control.iniciado && performance.now()-lastFrame>200)stop('Cámara sin fotogramas');},100);
 el('inspect').onclick=async()=>{

@@ -8,7 +8,7 @@ export function observe(onStatus, onEvent, onFailure = () => {}) {
     routes.push(new URL('/api/telemetria', 'wss://' + location.host));
   }
   const delays = [1000, 2000, 4000];
-  const events = new Set(['estado_actual', 'movimiento', 'demo_movimiento']);
+  const events = new Set(['estado_actual', 'movimiento', 'demo_movimiento', 'gesto_simulado']);
   let socket, timeout, retry, attempt = 0, route = 0;
 
   function disconnect() {

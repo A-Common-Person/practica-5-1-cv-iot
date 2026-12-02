@@ -32,9 +32,10 @@ server.on('upgrade', (request, socket, head) => {
       let event;
       try { event = JSON.parse(data); } catch { return; }
       if (event?.id_vehiculo !== settings.vehicle ||
-          !['estado_actual', 'movimiento', 'demo_movimiento'].includes(event.evento)) return;
+          !['estado_actual', 'movimiento', 'demo_movimiento','gesto_simulado'].includes(event.evento)) return;
       const {evento, id_vehiculo, comando, codigo, timestamp, conectado} = event;
-      browser.send(JSON.stringify({evento, id_vehiculo, comando, codigo, timestamp, conectado}));
+      browser.send(JSON.stringify({evento, id_vehiculo, comando, codigo, timestamp, conectado,
+        id_evento: evento === 'gesto_simulado' ? event.id_evento : undefined}));
     });
   });
 });
