@@ -1,4 +1,4 @@
-import {names,signs,fingerGuide} from './config.js';
+import {names,signs,fingerGuide,settings} from './config.js';
 import {geometry,interpret,drivePalm,captureCenter,frontDriveAxes} from './gesture-engine.js';
 import {controller} from './command-controller.js';
 import {openCamera,closeCamera} from './camera.js';
@@ -15,11 +15,13 @@ const frontDrive=()=>mode.value==='drive' && el('altura').checked;
 let model,cancelLoop,center,lastHands=[],owner,lastFrame=0,starting=false,generation=0;
 let sampleCenter=null;
 const publishButton = el('publish');
+let accessToken = '';
 const publisher = gesturePublisher(message => {
   el('http').textContent = message;
   log(message);
 }, reason => {
   communicationFailure(reason);
+  if (reason.startsWith('HTTP 401')) resetAccount('Sesión vencida. Vuelve a iniciar sesión.');
   el('http').textContent = reason;
   log(reason);
 });
@@ -34,17 +36,64 @@ publishButton.onclick = () => {
     el('http').textContent = 'Espera a que conecte WSS';
     return;
   }
-  const input = el('session-token');
-  const token = input.value.trim().replace(/^Bearer\s+/i, '');
-  if (!token) { el('http').textContent = 'Introduce tu token de sesión'; input.focus(); return; }
-  publisher.enable(token);
-  input.value = '';
+  if (!accessToken) return;
+  publisher.enable(accessToken);
   publishButton.textContent = 'Deshabilitar publicación';
   el('http').textContent = 'Esperando gesto';
+};
+function resetAccount(message) {
+  disablePublishing();
+  accessToken = '';
+  el('account').hidden = false;
+  el('logout').hidden = publishButton.hidden = true;
+  el('account-status').textContent = message;
+}
+el('account').onsubmit = async event => {
+  event.preventDefault();
+  if (el('login').disabled) return;
+  el('login').disabled = true;
+  el('account-status').textContent = 'Iniciando sesión…';
+  try {
+    const response = await fetch(settings.api + '/auth/login', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, redirect: 'error',
+      body: JSON.stringify({correo: el('email').value.trim(), password: el('password').value}),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw Error(response.status === 401 ? 'Correo o contraseña incorrectos.' : 'Inicio de sesión · HTTP ' + response.status);
+    const session = await response.json();
+    if (!session.access_token) throw Error('La API no devolvió la sesión.');
+    accessToken = session.access_token;
+    el('account').hidden = true;
+    el('logout').hidden = publishButton.hidden = false;
+    el('account-status').textContent = 'Sesión de ' + session.usuario.nombre;
+    publishButton.click();
+  } catch (error) {
+    resetAccount(error.message);
+  } finally {
+    el('password').value = '';
+    el('login').disabled = false;
+  }
+};
+el('logout').onclick = async () => {
+  const token = accessToken;
+  disablePublishing();
+  stop('Cierre de sesión');
+  el('logout').disabled = true;
+  try {
+    const response = await fetch(settings.api + '/auth/logout', {method:'POST', redirect:'error',
+      headers:{Authorization:'Bearer ' + token}, signal:AbortSignal.timeout(8000)});
+    if (!response.ok && response.status !== 401) throw Error();
+    resetAccount('Sesión cerrada.');
+  } catch {
+    resetAccount('Sesión cerrada en esta página. No se pudo confirmar el cierre en CONTROL.');
+  } finally { el('logout').disabled = false; }
 };
 const control=controller((code,reason)=>{
   el('order').textContent=names.get(code)+' · '+code;
   log(names.get(code)+' · '+reason);
+  if (code === 9 && ['Seguimiento perdido o gesto ambiguo','Cámara sin fotogramas','Ambos puños'].includes(reason)) {
+    el('help').textContent = reason + '. Coloca la mano en reposo y pulsa Activar simulación.';
+  }
   const evidencia=reason==='Seguimiento perdido o gesto ambiguo' && !lastHands.length?'Mano fuera del encuadre':reason;
   pruebas.record(code,evidencia);
   publisher.emit(code);
@@ -156,6 +205,9 @@ const monitor = observe(
   event => {
     const entry = [event.evento, event.comando, event.codigo, event.timestamp, event.id_evento].filter(value => value != null).join(' · ');
     el('event').textContent = entry;
+    if (event.evento === 'gesto_simulado' && event.codigo !== 9) {
+      el('ws-motion').textContent = event.comando + ' · ' + event.codigo + ' · ' + new Date(event.timestamp).toLocaleTimeString();
+    }
     log('WSS · ' + entry);
   },
   communicationFailure
